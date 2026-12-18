@@ -56,25 +56,24 @@ function isPair(P, cards) {
   return P.splitByRank ? cards[0].rank === cards[1].rank : cardValue(cards[0].rank) === cardValue(cards[1].rank);
 }
 function dealerCardName(rank) {
-  switch (rank) {
-    case 'A': return 'un Asso';
-    case 'K': return 'un Re (vale 10)';
-    case 'Q': return 'una Donna (vale 10)';
-    case 'J': return 'un Fante (vale 10)';
-    default: return 'un ' + rank;
-  }
+  return rank === 'A' ? tr('dc.ace') : (rank === 'K' || rank === 'Q' || rank === 'J') ? tr('dc.' + rank) : tr('dc.num', rank);
 }
-function fmtNum(x, dec) { // numero all'italiana, con la virgola
-  const s = (Math.round(x * Math.pow(10, dec)) / Math.pow(10, dec)).toFixed(dec).replace('.', ',');
-  return s;
+function fmtNum(x, dec) { // numero: virgola in italiano, punto in inglese
+  const s = (Math.round(x * Math.pow(10, dec)) / Math.pow(10, dec)).toFixed(dec);
+  return LANG === 'en' ? s : s.replace('.', ',');
 }
-function fmtEur(x) { // 1.234,5 €  (senza decimali se interi)
+function fmtEur(x) { // 1.234,5 €  oppure €1,234.5  (senza decimali se interi)
   const neg = x < 0; const a = Math.abs(Math.round(x * 100) / 100);
   let s = a % 1 === 0 ? String(a) : a.toFixed(2);
-  let parts = s.split('.');
-  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  s = parts.join(',');
-  return (neg ? '−' : '') + s + ' €';
+  const parts = s.split('.');
+  const en = LANG === 'en';
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, en ? ',' : '.');
+  s = parts.join(en ? '.' : ',');
+  return en ? (neg ? '−' : '') + '€' + s : (neg ? '−' : '') + s + ' €';
+}
+function fmtEur1(x) { // importo con un decimale: 5,2 €  oppure €5.2
+  const s = fmtNum(x, 1);
+  return LANG === 'en' ? '€' + s : s + ' €';
 }
 function fmtSigned(x, suffix) { // +12,3 oppure −4,5
   const r = Math.round(x * 10) / 10;
@@ -173,7 +172,7 @@ function legalMoves(r) {
   out.stand = true;
   if (P.mustHitLow && hv.total <= 11) {
     out.stand = false;
-    out.standReason = 'Con 11 o meno il regolamento obbliga a chiedere carta: non si può restare.';
+    out.standReason = tr('rule.mustHit');
   }
   out.double = doubleAllowedByRule(P, h) && r.free >= h.bet;
   out.split = h.cards.length === 2 && isPair(P, h.cards) && !h.splitAces && r.hands.length < P.maxHands && r.free >= h.bet;
@@ -185,14 +184,14 @@ function whyNot(r, move) {
   const P = r.P, h = r.hands[r.active];
   if (!h) return '';
   if (move === 'double') {
-    if (h.cards.length !== 2) return 'Si raddoppia solo con le prime due carte.';
-    if (!doubleAllowedByRule(P, h)) return h.fromSplit ? 'Dopo una divisione si raddoppia solo con 9, 10 o 11 (Asso = 1).' : 'A Venezia si raddoppia solo con totale 11 o meno (Asso = 1).';
-    if (r.free < h.bet) return 'Non hai abbastanza saldo per raddoppiare.';
+    if (h.cards.length !== 2) return tr('why.dblCards');
+    if (!doubleAllowedByRule(P, h)) return h.fromSplit ? tr('why.dblSplit') : tr('why.dblVenice');
+    if (r.free < h.bet) return tr('why.dblMoney');
   }
   if (move === 'split') {
-    if (!isPair(P, h.cards)) return P.splitByRank ? 'A Venezia si dividono solo carte dello stesso rango (Re + Donna no).' : 'Si divide solo con due carte di pari valore.';
-    if (r.hands.length >= P.maxHands) return 'Hai già 4 mani: non si divide ancora.';
-    if (r.free < h.bet) return 'Non hai abbastanza saldo per dividere.';
+    if (!isPair(P, h.cards)) return P.splitByRank ? tr('why.splitRankV') : tr('why.splitValue');
+    if (r.hands.length >= P.maxHands) return tr('why.splitMax');
+    if (r.free < h.bet) return tr('why.splitMoney');
   }
   return '';
 }

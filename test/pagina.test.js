@@ -7,15 +7,8 @@ const { execFileSync } = require('child_process');
 const { ROOT, HTML, load } = require('./helper.js');
 
 test('index.html è aggiornato rispetto ai sorgenti (src/)', () => {
-  const before = HTML;
-  // ricostruisce in memoria con lo stesso script e confronta
-  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'bjbuild-'));
-  const rd = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').replace(/\r\n/g, '\n');
-  const css = rd('style.css').replace(/\s+$/, '');
-  const js = [rd('tables.generated.js'), rd('core1.js'), rd('core2.js'), rd('ui1.js'), rd('ui2.js')].join('\n').replace(/\s+$/, '');
-  const html = rd('template.html').replace('/*@CSS*/', () => css).replace('/*@JS*/', () => js);
-  assert.equal(before, html, 'esegui: node tools/build.js');
-  fs.rmSync(tmp, { recursive: true, force: true });
+  const { assemble } = require('../tools/build.js');
+  assert.equal(HTML, assemble(), 'esegui: node tools/build.js');
 });
 test('requisiti della pagina', () => {
   assert.match(HTML, /<html lang="it">/);
@@ -28,11 +21,11 @@ test('requisiti della pagina', () => {
   assert.ok(!/<script[^>]+src=/i.test(HTML), 'nessuno script esterno');
   assert.ok(!/fetch\(|XMLHttpRequest|WebSocket|sendBeacon/.test(HTML), 'nessuna chiamata di rete');
 });
-test('file sotto i 2 MB (obiettivo: 250 KB)', () => {
+test('file sotto i 2 MB (obiettivo: 400 KB)', () => {
   for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png']) {
     const size = fs.statSync(path.join(ROOT, f)).size;
     assert.ok(size < 2 * 1024 * 1024, f + ' ' + size);
-    if (f === 'index.html') assert.ok(size < 250 * 1024, 'index.html ' + size);
+    if (f === 'index.html') assert.ok(size < 400 * 1024, 'index.html ' + size);
   }
 });
 test('manifest e service worker', () => {

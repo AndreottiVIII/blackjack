@@ -1,5 +1,5 @@
 // Service worker: tiene in memoria i file della pagina per usarla anche senza rete.
-const CACHE = 'blackjack-c6aec8b14a';
+const CACHE = 'blackjack-e385f1cafb';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {

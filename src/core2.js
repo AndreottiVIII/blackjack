@@ -1,14 +1,20 @@
 
 // ---------- spiegazioni in parole semplici ----------
 function dealerWord(up) { // "debole" / "media" / "forte"
+  if (LANG === 'en') return up <= 6 ? 'weak' : up <= 8 ? 'medium' : 'strong';
   return up <= 6 ? 'debole' : up <= 8 ? 'media' : 'forte';
 }
-function nameOfPair(v) { return v === 11 ? 'Assi' : String(v); }
-const ACTION_NAME = { hit: 'Carta', stand: 'Stai', double: 'Raddoppia', split: 'Dividi', surrender: 'Arrenditi' };
-const ACTION_NAME_LOW = { hit: 'chiedere carta', stand: 'stare', double: 'raddoppiare', split: 'dividere', surrender: 'arrenderti' };
+function nameOfPair(v) { return v === 11 ? (LANG === 'en' ? 'Aces' : 'Assi') : String(v); }
+// Nomi delle mosse nella lingua in uso (si aggiornano con setLang).
+const ACTION_NAME = {}, ACTION_NAME_LOW = {};
+function syncNames() {
+  ['hit', 'stand', 'double', 'split', 'surrender'].forEach(function (k) { ACTION_NAME[k] = tr('a.' + k); ACTION_NAME_LOW[k] = tr('low.' + k); });
+}
+syncNames();
 
 // Riga con i valori attesi: quanto rende in media ogni mossa, per 100 € puntati.
 function evLine(P, cell, up, L) {
+  if (LANG === 'en') return evLineEn(P, cell, up, L);
   const ev = evOfCell(P, cell.kind, cell.key, up);
   if (!ev) return '';
   const opts = [];
@@ -24,6 +30,7 @@ function evLine(P, cell, up, L) {
 }
 
 function handLabel(cell, cards) {
+  if (LANG === 'en') return handLabelEn(cell, cards);
   if (cell.kind === 'pair') return 'due ' + nameOfPair(cell.key) + ' (' + (cell.key === 11 ? 12 : cell.key * 2) + ' in tutto)';
   if (cell.kind === 'soft') return cell.key + ' morbido';
   return String(cell.key);
@@ -31,6 +38,7 @@ function handLabel(cell, cards) {
 
 // Testo del PERCHÉ della mossa giusta. rec = risultato di bestMove; L = mosse permesse adesso; r = mano (opzionale, per i messaggi).
 function explainBody(P, cards, upRank, rec, L, whyDouble) {
+  if (LANG === 'en') return explainBodyEn(P, cards, upRank, rec, L, whyDouble);
   const cell = rec.cell, up = cardValue(upRank), d = dealerCardName(upRank);
   const act = rec.action, t = cell.kind === 'pair' ? (cell.key === 11 ? 12 : cell.key * 2) : cell.key;
   const venezia = P.id === 'venezia';
@@ -117,6 +125,7 @@ function explainBody(P, cards, upRank, rec, L, whyDouble) {
 function lowerFirst(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '') : s; }
 // Frase della regola europea: senza carta coperta, contro 10 o Asso, il banco può ancora avere blackjack.
 function noHoleDouble(t, up) {
+  if (LANG === 'en') return noHoleDoubleEn(t, up);
   return 'Senza carta coperta non si raddoppia ' + t + ' contro ' + (up === 11 ? 'un Asso' : 'un 10') + ': il banco può ancora fare blackjack dopo che hai raddoppiato, e in quel caso perdi il doppio (tutta la puntata raddoppiata). Quindi carta semplice.';
 }
 // Spiegazione con una sola riga di cifre, alla fine.
@@ -134,6 +143,7 @@ function bustRanks(t) {
 }
 // Perché la mossa scelta è peggiore di quella giusta: sempre a parole, mai cifre (le cifre stanno nella riga finale).
 function whyWorse(P, cell, up, chosen, best) {
+  if (LANG === 'en') return whyWorseEn(P, cell, up, chosen, best);
   const venezia = P.id === 'venezia', noHole = venezia && up >= 10;
   const name = up === 11 ? 'un Asso' : 'un ' + up;
   const soft = cell.kind === 'soft';
@@ -188,7 +198,7 @@ function explainChoice(P, cards, upRank, rec, L, chosen, whyDouble) {
   const ev = evLine(P, rec.cell, up, L);
   const worse = chosen === rec.action ? '' : whyWorse(P, rec.cell, up, chosen, rec.action);
   let b2 = body;
-  if (worse && /perdi il doppio/.test(worse)) { // la regola europea è già spiegata sopra: non ripeterla
+  if (worse && /perdi il doppio|lose twice as much/.test(worse)) { // la regola europea è già spiegata sopra: non ripeterla
     const tt = rec.cell.kind === 'pair' ? (rec.cell.key === 11 ? 12 : rec.cell.key * 2) : rec.cell.key;
     b2 = body.split(' ' + noHoleDouble(tt, up)).join('');
   }
@@ -197,6 +207,7 @@ function explainChoice(P, cards, upRank, rec, L, chosen, whyDouble) {
 
 // Assicurazione e blackjack alla pari.
 function insuranceExplain(P, shoeCards, tc, usingCount, isEvenMoney) {
+  if (LANG === 'en') return insuranceExplainEn(P, shoeCards, tc, usingCount, isEvenMoney);
   const tens = 96, total = 311;
   let s = '';
   if (isEvenMoney) {
@@ -392,14 +403,15 @@ function examLegal(P, cards) {
 
 // ---------- titoli delle caselle ----------
 function cellTitle(kind, key, up) {
-  const upn = up === 11 ? 'Asso' : String(up);
-  const h = kind === 'hard' ? 'Duro ' + key : kind === 'soft' ? 'Morbido ' + key + ' (A+' + (key - 11) + ')' : 'Coppia ' + (key === 11 ? 'A-A' : key + '-' + key);
-  return h + ' contro ' + upn;
+  const upn = up === 11 ? tr('cell.ace') : String(up);
+  const h = kind === 'hard' ? tr('cell.hard', key) : kind === 'soft' ? tr('cell.soft', key, key - 11) : tr('cell.pair', key);
+  return tr('cell.title', h, upn);
 }
 
 // ---------- commenti sulle scelte (scheda Gioca) e silenzio (scheda Libero) ----------
 function qualityLine(dec, result) {
   if (!dec.length) return '';
+  if (LANG === 'en') return qualityLineEn(dec, result);
   const allGood = dec.every(function (x) { return x; });
   const many = dec.length > 1, won = result === 'win';
   if (allGood) {
@@ -419,7 +431,7 @@ function decisionFeedback(free, P, cards, upRank, rec, L, chosen, whyDouble) {
   const correct = rec.action === chosen;
   return {
     correct: correct,
-    head: correct ? 'Scelta giusta: ' + ACTION_NAME[chosen] + '.' : 'Scelta da evitare. La mossa giusta era: ' + ACTION_NAME[rec.action] + '.',
+    head: correct ? tr('fb.right', ACTION_NAME[chosen]) : tr('fb.wrong', ACTION_NAME[rec.action]),
     text: explainChoice(P, cards, upRank, rec, L, chosen, whyDouble)
   };
 }
@@ -441,9 +453,17 @@ function sessionAddDecision(sess, d) {
 function makeErrorEntry(P, cards, upRank, rec, L, chosen, whyDouble) {
   return {
     p: P.tableKey, cards: cards.map(function (c) { return { rank: c.rank, suit: c.suit }; }), up: upRank, chosen: chosen, best: rec.action,
-    L: { hit: !!L.hit, stand: !!L.stand, double: !!L.double, split: !!L.split, surrender: !!L.surrender }, why: whyDouble || ''
+    L: { hit: !!L.hit, stand: !!L.stand, double: !!L.double, split: !!L.split, surrender: !!L.surrender }, why: whyCode(whyDouble)
   };
 }
+// Il motivo per cui non si può raddoppiare si salva come codice (così si rilegge nella lingua giusta).
+const WHY_KEYS = ['why.dblCards', 'why.dblSplit', 'why.dblVenice', 'why.dblMoney'];
+function whyCode(txt) {
+  if (!txt) return '';
+  for (let i = 0; i < WHY_KEYS.length; i++) if (txt === I18N.it[WHY_KEYS[i]] || txt === I18N.en[WHY_KEYS[i]]) return WHY_KEYS[i];
+  return txt;
+}
+function whyText(c) { return /^why\./.test(c || '') ? tr(c) : (c || ''); }
 function profileOfKey(key) {
   return key === 'venezia_resa' ? makeProfile('venezia', true) : key === 'online_noresa' ? makeProfile('online', false) : PROFILES[key] || PROFILES.venezia;
 }
@@ -451,16 +471,13 @@ function profileOfKey(key) {
 function sessionSummary(sess) {
   const errors = sess.errors.map(function (e) {
     if (e.ins) {
-      const nome = e.nat ? 'Blackjack alla pari' : 'Assicurazione';
-      const fatto = e.take ? (e.nat ? 'hai preso l\'alla pari' : 'hai preso l\'assicurazione') : (e.nat ? 'hai aspettato il 3 a 2' : 'non ti sei assicurato');
-      const meglio = e.take ? (e.nat ? 'aspettare il 3 a 2' : 'niente assicurazione') : (e.nat ? 'alla pari' : 'assicurarti');
-      return { title: nome + ': ' + fatto + ', meglio ' + meglio, text: insuranceExplain(profileOfKey(e.p), null, e.tc, e.useCount, e.nat) };
+      return { title: tr('sum.insTitle', !!e.nat, tr('sum.insDid', !!e.take, !!e.nat), tr('sum.insBest', !!e.take, !!e.nat)), text: insuranceExplain(profileOfKey(e.p), null, e.tc, e.useCount, e.nat) };
     }
     const P = profileOfKey(e.p), cs = e.cards, up = cardValue(e.up);
     const rec = bestMove(P, cs, up, { canDouble: e.L.double, canSplit: e.L.split, canSurrender: e.L.surrender });
     return {
-      title: cellTitle(rec.cell.kind, rec.cell.key, up) + ': hai fatto ' + ACTION_NAME[e.chosen] + ', meglio ' + ACTION_NAME[rec.action],
-      text: explainChoice(P, cs, e.up, rec, e.L, e.chosen, e.why)
+      title: tr('sum.errTitle', cellTitle(rec.cell.kind, rec.cell.key, up), ACTION_NAME[e.chosen], ACTION_NAME[rec.action]),
+      text: explainChoice(P, cs, e.up, rec, e.L, e.chosen, whyText(e.why))
     };
   });
   return { hands: sess.hands, net: sess.net, total: sess.total, correct: sess.correct, pct: sess.total ? Math.round(sess.correct / sess.total * 100) : null, errors: errors };
